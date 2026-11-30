@@ -2,6 +2,9 @@
 
 session_start();
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 require_once "config/database.php";
 require_once "cron/maj_solde_auto.php";
 
@@ -10,6 +13,17 @@ $username = '';
 
 if(isset($_POST['login']))
 {
+    
+    // CSRF verification
+    $token = $_POST['csrf_token'] ?? '';
+
+    if (
+        !is_string($token) ||
+        !isset($_SESSION['csrf_token']) ||
+        !hash_equals($_SESSION['csrf_token'], $token)
+    ) {
+        $messageErreur = "Invalid form submission.";
+    } else {
 
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'];
@@ -22,6 +36,7 @@ if(isset($_POST['login']))
     $stmt->execute([$username]);
 
     $user = $stmt->fetch();
+         }
 
 
     if($user)
@@ -29,6 +44,7 @@ if(isset($_POST['login']))
 
         if(password_verify($password, $user['password']))
         {
+            session_regenerate_id(true);
 
             $_SESSION['id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
@@ -41,7 +57,6 @@ if(isset($_POST['login']))
     header("Location: admin/dashboard.php");
     exit();
 }
-
 elseif(
     $user['role'] == 'employe'
     || $user['role'] == 'chef_division'
@@ -111,6 +126,12 @@ elseif(
             <?php endif; ?>
 
             <form method="POST">
+                 <!-- CSRF Security Token -->
+    <input
+        type="hidden"
+        name="csrf_token"
+        value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>"
+    >
 
                 <div class="input-group <?= $messageErreur !== '' ? 'has-error' : ''; ?>">
 
